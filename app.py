@@ -83,14 +83,14 @@ def set_time_range(slot: str, start_h: int, start_m: int, end_h: int, end_m: int
     st.session_state.end_dt = slot_end
 
 with col_b1:
-    if st.button("🌅 오전 (00:00~09:00)", use_container_width=True):
-        set_time_range("오전", 0, 0, 9, 0)
+    if st.button("🌅 오전 (00:00~09:30)", use_container_width=True):
+        set_time_range("오전", 0, 0, 9, 30)
 with col_b2:
-    if st.button("☀️ 오후 (09:00~12:00)", use_container_width=True):
-        set_time_range("오후", 9, 0, 12, 0)
+    if st.button("☀️ 오후 (09:00~12:30)", use_container_width=True):
+        set_time_range("오후", 9, 0, 12, 30)
 with col_b3:
-    if st.button("🌇 저녁 (12:00~17:00)", use_container_width=True):
-        set_time_range("저녁", 12, 0, 17, 0)
+    if st.button("🌇 저녁 (12:00~17:30)", use_container_width=True):
+        set_time_range("저녁", 12, 0, 17, 30)
 with col_b4:
     if st.button("⚙️ 수동 설정", use_container_width=True):
         st.session_state.report_slot = "수동"
