@@ -3,7 +3,7 @@ import requests
 import uuid
 import time
 import threading
-from datetime import datetime
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 from typing import List, Dict, Any
 from fastapi import FastAPI, HTTPException
@@ -235,7 +235,7 @@ def night_watch_tick():
 
     yonhap = parse_yonhap(start_dt, now, all_keywords)
     newsis = parse_newsis(start_dt, now, all_keywords)
-    naver = parse_naver_exclusive(start_dt, now, all_keywords, client_id, client_secret) if client_id else []
+    naver = parse_naver_exclusive(start_dt, now, all_keywords, NAVER_CLIENT_ID, NAVER_CLIENT_SECRET) if NAVER_CLIENT_ID else []
 
     new_sent = 0
     # 1. 통신기사 알림
