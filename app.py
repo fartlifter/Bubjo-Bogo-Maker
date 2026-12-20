@@ -50,7 +50,7 @@ if "report_slot" not in st.session_state:
 if "start_dt" not in st.session_state:
     st.session_state.start_dt = datetime.combine(now.date(), dtime(0, 0)).replace(tzinfo=ZoneInfo("Asia/Seoul"))
 if "end_dt" not in st.session_state:
-    st.session_state.end_dt = datetime.combine(now.date(), dtime(9, 0)).replace(tzinfo=ZoneInfo("Asia/Seoul"))
+    st.session_state.end_dt = datetime.combine(now.date(), dtime(9, 30)).replace(tzinfo=ZoneInfo("Asia/Seoul"))
 if "wire_articles" not in st.session_state:
     st.session_state.wire_articles = []
 if "naver_articles" not in st.session_state:
