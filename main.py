@@ -1,4 +1,5 @@
 import os
+import requests
 import uuid
 import time
 import threading
@@ -162,3 +163,115 @@ def start_summarize_job(req: SummarizeRequest):
 
     threading.Thread(target=run_sum, daemon=True).start()
     return {"job_id": job_id}
+
+# ----------------- 야근자 모드 상태 관리 -----------------
+NIGHT_WATCH = {
+    "enabled": False,
+    "seen_urls": set(),
+    "last_checked": None,
+    "sent_count": 0
+}
+
+def send_ntfy(title: str, message: str, click_url: str = "", tags: str = "newspaper"):
+    topic = os.environ.get("NTFY_TOPIC", "").strip()
+    if not topic:
+        return
+    payload = {
+        "topic": topic,
+        "title": title,
+        "message": message,
+        "tags": [tags]
+    }
+    if click_url:
+        payload["click"] = click_url
+    try:
+        # JSON 방식 전송으로 한글 제목 인코딩 오류 방지
+        requests.post("https://ntfy.sh", json=payload, timeout=5)
+    except Exception:
+        pass
+
+@app.get("/api/night_watch/status")
+def get_night_watch_status():
+    return {
+        "enabled": NIGHT_WATCH["enabled"],
+        "last_checked": NIGHT_WATCH["last_checked"],
+        "sent_count": NIGHT_WATCH["sent_count"]
+    }
+
+@app.post("/api/night_watch/toggle")
+def toggle_night_watch(body: dict):
+    enable = bool(body.get("enabled", False))
+    NIGHT_WATCH["enabled"] = enable
+    now_str = datetime.now(ZoneInfo("Asia/Seoul")).strftime("%H:%M")
+
+    if enable:
+        NIGHT_WATCH["seen_urls"].clear()
+        NIGHT_WATCH["sent_count"] = 0
+        send_ntfy(
+            "🌙 야근자 모드 ON",
+            f"{now_str}부터 법원·검찰 통신/단독 10분 감시를 시작합니다.",
+            tags="crescent_moon"
+        )
+    else:
+        send_ntfy(
+            "☀️ 야근자 모드 OFF",
+            f"{now_str}에 감시를 종료했습니다.",
+            tags="sunny"
+        )
+    return {"enabled": NIGHT_WATCH["enabled"]}
+
+@app.post("/api/night_watch/tick")
+def night_watch_tick():
+    # 스위치가 꺼져 있으면 크롤링 없이 즉시 종료
+    if not NIGHT_WATCH["enabled"]:
+        return {"status": "off"}
+
+    now = datetime.now(ZoneInfo("Asia/Seoul"))
+    start_dt = now - timedelta(minutes=20)
+    all_keywords = KEYWORD_GROUPS["법원"] + KEYWORD_GROUPS["검찰"]
+
+    client_id = os.environ.get("NAVER_CLIENT_ID", "")
+    client_secret = os.environ.get("NAVER_CLIENT_SECRET", "")
+
+    yonhap = parse_yonhap(start_dt, now, all_keywords)
+    newsis = parse_newsis(start_dt, now, all_keywords)
+    naver = parse_naver_exclusive(start_dt, now, all_keywords, client_id, client_secret) if client_id else []
+
+    new_sent = 0
+    # 1. 통신기사 알림
+    for art in (yonhap + newsis):
+        url = art.get("url", "")
+        if not url or url in NIGHT_WATCH["seen_urls"]:
+            continue
+        NIGHT_WATCH["seen_urls"].add(url)
+        kw_str = ", ".join(art.get("matched_kw", [])[:3])
+        send_ntfy(
+            f"[{art.get('source', '통신')}] {art['title']}",
+            f"키워드: {kw_str}",
+            click_url=url,
+            tags="loudspeaker"
+        )
+        new_sent += 1
+
+    # 2. 단독기사 알림
+    for art in naver:
+        url = art.get("url", "")
+        if not url or url in NIGHT_WATCH["seen_urls"]:
+            continue
+        NIGHT_WATCH["seen_urls"].add(url)
+        kw_str = ", ".join(art.get("matched_kw", [])[:3])
+        send_ntfy(
+            f"[단독/{art.get('매체', '타지')}] {art['title']}",
+            f"키워드: {kw_str}",
+            click_url=url,
+            tags="rotating_light"
+        )
+        new_sent += 1
+
+    # 메모리 과다 방지 (최근 500건만 유지)
+    if len(NIGHT_WATCH["seen_urls"]) > 500:
+        NIGHT_WATCH["seen_urls"] = set(list(NIGHT_WATCH["seen_urls"])[-300:])
+
+    NIGHT_WATCH["last_checked"] = now.strftime("%H:%M:%S")
+    NIGHT_WATCH["sent_count"] += new_sent
+    return {"status": "ok", "new_sent": new_sent, "checked_at": NIGHT_WATCH["last_checked"]}
