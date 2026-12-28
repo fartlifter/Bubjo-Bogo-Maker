@@ -329,7 +329,7 @@ def fetch_and_filter_naver(item_data):
             return None
 
     media = naver_extract_media_name(orig_link or target_url)
-    base_title = api_title if api_title else title
+    base_title = title if title else api_title
     clean_title = re.sub(r"\[단독\]|\(단독\)|【단독】|ⓧ단독|^단독\s*[:-]?", "", base_title).strip()
 
     return {
